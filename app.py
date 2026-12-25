@@ -17,9 +17,22 @@ from database import db as database_db
 from database.demo_data import init_demo_data
 
 
+def get_demo_setting(name, default=""):
+    try:
+        return st.secrets.get(
+            name,
+            os.getenv(name, default)
+        )
+    except FileNotFoundError:
+        return os.getenv(name, default)
+
+
 @st.cache_resource
 def prepare_demo_database():
-    password = os.getenv("VETCARE_DEMO_PASSWORD", "")
+
+    password = get_demo_setting(
+        "VETCARE_DEMO_PASSWORD"
+    )
 
     if not password or len(password) < 12:
         raise ValueError("尚未配置有效的演示密码")
@@ -30,15 +43,20 @@ def prepare_demo_database():
     return True
 
 
-DEMO_MODE = os.getenv("VETCARE_DEMO_MODE") == "1"
+DEMO_MODE = str(
+    get_demo_setting("VETCARE_DEMO_MODE", "0")
+).strip() == "1"
+
 
 if DEMO_MODE:
+
     database_db.DB_PATH = (
         database_db.BASE_DIR / "vetcare_demo.db"
     )
 
     try:
         prepare_demo_database()
+
     except Exception:
         st.error("演示环境初始化失败，请检查部署配置。")
         st.stop()
