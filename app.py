@@ -12,8 +12,41 @@ st.set_page_config(
     layout="wide"
 )
 
-# 初始化数据库，确保云端首次启动时自动创建数据表
-init_database()
+import os
+from database import db as database_db
+from database.demo_data import init_demo_data
+
+
+@st.cache_resource
+def prepare_demo_database():
+    password = os.getenv("VETCARE_DEMO_PASSWORD", "")
+
+    if not password or len(password) < 12:
+        raise ValueError("尚未配置有效的演示密码")
+
+    database_db.init_database()
+    init_demo_data(password)
+
+    return True
+
+
+DEMO_MODE = os.getenv("VETCARE_DEMO_MODE") == "1"
+
+if DEMO_MODE:
+    database_db.DB_PATH = (
+        database_db.BASE_DIR / "vetcare_demo.db"
+    )
+
+    try:
+        prepare_demo_database()
+    except Exception:
+        st.error("演示环境初始化失败，请检查部署配置。")
+        st.stop()
+
+    st.sidebar.info("作品集演示版 · 所有数据均为模拟数据")
+
+else:
+    init_database()
 # ==============================
 # VetCare AI 全局视觉主题
 # ==============================
