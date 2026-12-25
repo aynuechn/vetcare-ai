@@ -170,10 +170,14 @@ def render_login_page(cookie_manager):
                             )
 
                         else:
-                            cookie_manager.delete(
-                                "vetcare_remember_token",
-                                key="clear_old_remember_token"
-                            )
+                            if cookie_manager.get("vetcare_remember_token"):
+                                try:
+                                    cookie_manager.delete(
+                                        "vetcare_remember_token",
+                                        key="clear_old_remember_token"
+                                    )
+                                except KeyError:
+                                    pass
 
                         st.session_state["user"] = user
                         st.success("登录成功，正在保存登录状态...")
