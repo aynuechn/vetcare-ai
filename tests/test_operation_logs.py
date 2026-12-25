@@ -174,6 +174,9 @@ def test_fefo_records_each_batch(test_db):
         staff_id=staff_id
     )
 
+    assert results["group_id"]
+    results = results["batches"]
+
     logs = get_operation_logs()
 
     out_logs = [

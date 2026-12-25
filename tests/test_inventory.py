@@ -262,7 +262,9 @@ def test_fefo_stock_out(test_db):
         15
     )
 
-    assert results == [
+    assert results["group_id"]
+
+    assert results["batches"] == [
         {"batch_id": old_batch, "quantity": 10},
         {"batch_id": new_batch, "quantity": 5}
     ]
@@ -304,7 +306,9 @@ def test_fefo_excludes_expired_batches(test_db):
         5
     )
 
-    assert results == [
+    assert results["group_id"]
+
+    assert results["batches"] == [
         {"batch_id": valid_batch, "quantity": 5}
     ]
 

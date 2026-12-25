@@ -49,7 +49,10 @@ db_before_audit.py
 backup_service_before_safe_restore.py
 inventory_before_staff.py
 
-# Backup placeholder file
-backups
+# Local recovery files
+pages/inventory_broken_before_restore.py
+pages/inventory_git_original.tmp.py
+requirements-cloud.txt
 
-test_export.py
+# Streamlit secrets
+.streamlit/secrets.toml

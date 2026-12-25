@@ -546,7 +546,6 @@ def stock_out_fefo(
         # 所有批次库存和日志一起提交
         conn.commit()
 
-
         return {
             "group_id": group_id,
             "batches": results
