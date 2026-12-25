@@ -28,11 +28,7 @@ def get_demo_setting(name, default=""):
 
 
 @st.cache_resource
-def prepare_demo_database():
-
-    password = get_demo_setting(
-        "VETCARE_DEMO_PASSWORD"
-    )
+def prepare_demo_database(password):
 
     if not password or len(password) < 12:
         raise ValueError("尚未配置有效的演示密码")
@@ -41,7 +37,6 @@ def prepare_demo_database():
     init_demo_data(password)
 
     return True
-
 
 DEMO_MODE = str(
     get_demo_setting("VETCARE_DEMO_MODE", "0")
@@ -55,8 +50,9 @@ if DEMO_MODE:
     )
 
     try:
-        prepare_demo_database()
-
+        prepare_demo_database(
+            get_demo_setting("VETCARE_DEMO_PASSWORD")
+        )
     except Exception as e:
         import traceback
         import sys
@@ -240,7 +236,7 @@ cookie_manager = stx.CookieManager(
 remember_token = cookie_manager.get(
     "vetcare_remember_token"
 )
-st.write("Cookie读取状态：", bool(remember_token))
+
 # 当前没有登录时，尝试自动登录
 if "user" not in st.session_state and remember_token:
 

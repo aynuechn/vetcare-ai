@@ -16,6 +16,46 @@ def init_demo_data(password):
     try:
         conn.execute("BEGIN IMMEDIATE")
 
+        existing = conn.execute(
+            """
+            SELECT id, staff_id, password_hash
+            FROM staff_accounts
+            WHERE username = ?
+            """,
+            ("demo",)
+        ).fetchone()
+
+        if existing:
+
+            if not bcrypt.checkpw(
+                password.encode("utf-8"),
+                existing["password_hash"].encode("utf-8")
+            ):
+                password_hash = bcrypt.hashpw(
+                    password.encode("utf-8"),
+                    bcrypt.gensalt()
+                ).decode("utf-8")
+
+                conn.execute(
+                    """
+                    UPDATE staff_accounts
+                    SET password_hash = ?
+                    WHERE id = ?
+                    """,
+                    (password_hash, existing["id"])
+                )
+
+                conn.execute(
+                    """
+                    DELETE FROM remember_tokens
+                    WHERE staff_id = ?
+                    """,
+                    (existing["staff_id"],)
+                )
+
+            conn.commit()
+            return
+
         if conn.execute(
             "SELECT COUNT(*) FROM staff_accounts"
         ).fetchone()[0] > 0:
