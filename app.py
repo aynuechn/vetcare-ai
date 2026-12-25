@@ -57,10 +57,14 @@ if DEMO_MODE:
     try:
         prepare_demo_database()
 
-    except Exception:
+    except Exception as e:
         import traceback
-        traceback.print_exc()
-        st.error("演示环境初始化失败，请检查部署配置。")
+        import sys
+
+        traceback.print_exc(file=sys.stdout)
+        sys.stdout.flush()
+
+        st.error(f"演示环境初始化失败：{type(e).__name__}")
         st.stop()
 
     st.sidebar.info("作品集演示版 · 所有数据均为模拟数据")
