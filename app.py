@@ -58,6 +58,8 @@ if DEMO_MODE:
         prepare_demo_database()
 
     except Exception:
+        import traceback
+        traceback.print_exc()
         st.error("演示环境初始化失败，请检查部署配置。")
         st.stop()
 
