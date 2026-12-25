@@ -53,6 +53,7 @@ def get_all_staff(include_inactive=False):
         conn.close()
 
 
+
 def update_staff(staff_id, name, role=""):
     """修改工作人员信息"""
 
@@ -78,8 +79,13 @@ def update_staff(staff_id, name, role=""):
 
         conn.commit()
 
+    except Exception:
+        conn.rollback()
+        raise
+
     finally:
         conn.close()
+
 
 
 def deactivate_staff(staff_id):

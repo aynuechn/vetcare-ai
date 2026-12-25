@@ -1,4 +1,4 @@
-
+﻿
 import streamlit as st
 from datetime import date
 from services.medicine_service import get_all_medicines
@@ -15,15 +15,134 @@ from services.inventory_service import (
     reverse_fefo_operation
 )
 
+from io import BytesIO
+import pandas as pd
 
-def render_inventory_page():
+from services.excel_import_service import (
+    create_inventory_import_template,
+    import_inventory_excel
+)
 
-    st.title("📦 库存管理")
-    st.caption("PetMed AI · 药品库存管理中心")
+
+def render_excel_import_section():
+
+    st.divider()
+    st.subheader("馃摜 Excel 鎵归噺瀵煎叆")
+
+    st.caption(
+        "鏀寔涓€娆℃€у鍏ヨ嵂鍝佸熀鏈俊鎭拰鎵规搴撳瓨銆?
+    )
+
+    # 涓嬭浇 Excel 妯℃澘
+    template = create_inventory_import_template()
+
+    st.download_button(
+        label="馃摜 涓嬭浇 Excel 瀵煎叆妯℃澘",
+        data=template,
+        file_name="excel_import_template.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        use_container_width=True
+    )
 
     st.divider()
 
-    # 库存概览
+    # 涓婁紶 Excel 鏂囦欢
+    uploaded_file = st.file_uploader(
+        "涓婁紶濉啓濂界殑 Excel 鏂囦欢",
+        type=["xlsx"],
+        key="inventory_excel_uploader"
+    )
+
+    if uploaded_file is None:
+        st.info("璇峰厛涓嬭浇妯℃澘锛屽～鍐欒嵂鍝佸拰鎵规淇℃伅鍚庝笂浼犮€?)
+        return
+
+    try:
+        file_bytes = uploaded_file.getvalue()
+
+        # 璇诲彇 Excel 鏁版嵁杩涜棰勮
+        sheets = pd.read_excel(
+            BytesIO(file_bytes),
+            sheet_name=None,
+            dtype=object
+        )
+
+        st.success("鏂囦欢璇诲彇鎴愬姛锛屽彲浠ラ瑙堟暟鎹€?)
+
+        for sheet_name, dataframe in sheets.items():
+
+            st.markdown(f"**{sheet_name}**")
+
+            st.dataframe(
+                dataframe,
+                use_container_width=True,
+                hide_index=True
+            )
+
+    except Exception as e:
+        st.error(f"Excel 鏂囦欢璇诲彇澶辫触锛歿e}")
+        return
+
+    st.warning(
+        "璇蜂粩缁嗘牳瀵规暟鎹€傜‘璁ゅ悗灏嗘寮忓啓鍏ユ暟鎹簱锛?
+        "瀵煎叆澶辫触鏃朵細鏁翠綋鍥炴粴銆?
+    )
+
+    confirm = st.checkbox(
+        "鎴戝凡妫€鏌?Excel 鏁版嵁锛岀‘璁ゅ鍏?,
+        key="confirm_excel_import"
+    )
+
+    if st.button(
+        "寮€濮嬫壒閲忓鍏?,
+        type="primary",
+        disabled=not confirm,
+        use_container_width=True
+    ):
+
+        try:
+            current_user = st.session_state.get("user", {})
+            staff_id = current_user.get("staff_id")
+
+            if staff_id is None:
+                st.error("鏃犳硶鑾峰彇褰撳墠鎿嶄綔浜哄憳锛岃閲嶆柊鐧诲綍銆?)
+                return
+
+            result = import_inventory_excel(
+                file_bytes,
+                staff_id=staff_id
+            )
+
+            st.session_state["excel_import_result"] = result
+
+            st.rerun()
+
+        except Exception as e:
+            st.error(f"瀵煎叆澶辫触锛歿e}")
+
+    # 鏄剧ず瀵煎叆缁撴灉
+    result = st.session_state.pop(
+        "excel_import_result",
+        None
+    )
+
+    if result:
+        st.success("Excel 鎵归噺瀵煎叆鎴愬姛锛?)
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric("鏂板鑽搧", result["new_medicines"])
+        col2.metric("鏂板鎵规", result["new_batches"])
+        col3.metric("鍏ュ簱鎬绘暟閲?, result["total_quantity"])
+
+def render_inventory_page():
+
+    st.title("馃摝 搴撳瓨绠＄悊")
+    st.caption("PetMed AI 路 鑽搧搴撳瓨绠＄悊涓績")
+
+    st.divider()
+
+    # 搴撳瓨姒傝
     summary = get_stock_summary()
 
     total_medicines = len(summary)
@@ -39,95 +158,102 @@ def render_inventory_page():
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("药品种类", total_medicines)
-    col2.metric("库存总量", total_stock)
-    col3.metric("库存不足药品", low_stock)
+    col1.metric("鑽搧绉嶇被", total_medicines)
+    col2.metric("搴撳瓨鎬婚噺", total_stock)
+    col3.metric("搴撳瓨涓嶈冻鑽搧", low_stock)
 
     st.divider()
+
 
 
     medicines = get_all_medicines()
 
     if not medicines:
-        st.warning("请先在药品管理页面添加药品。")
+        st.warning(
+        "褰撳墠杩樻病鏈夎嵂鍝侊紝鍙互浣跨敤涓嬮潰鐨?Excel 鍔熻兘鎵归噺瀵煎叆銆?
+    )
+
+        render_excel_import_section()
+
         return
 
-    # 获取所有在职工作人员
+
+    # 鑾峰彇鎵€鏈夊湪鑱屽伐浣滀汉鍛?
     active_staff = get_all_staff()
 
-    # 建立工作人员姓名与ID的对应关系
+    # 寤虹珛宸ヤ綔浜哄憳濮撳悕涓嶪D鐨勫搴斿叧绯?
     staff_options = {
-        f"{s['name']}（ID:{s['id']}）": s["id"]
+        f"{s['name']}锛圛D:{s['id']}锛?: s["id"]
         for s in active_staff
     }
 
-    # 检查工作人员
+    # 妫€鏌ュ伐浣滀汉鍛?
     if not active_staff:
         st.warning(
-            "目前没有在职工作人员，请先进入工作人员管理页面添加工作人员。"
+            "鐩墠娌℃湁鍦ㄨ亴宸ヤ綔浜哄憳锛岃鍏堣繘鍏ュ伐浣滀汉鍛樼鐞嗛〉闈㈡坊鍔犲伐浣滀汉鍛樸€?
         )
 
-    # 创建下拉菜单选项
+    # 鍒涘缓涓嬫媺鑿滃崟閫夐」
     staff_names = (
         list(staff_options.keys())
         if staff_options
-        else ["暂无在职工作人员"]
+        else ["鏆傛棤鍦ㄨ亴宸ヤ綔浜哄憳"]
     )
 
-    # 创建药品选项
+    # 鍒涘缓鑽搧閫夐」
     medicine_options = {
-        f"{m['name']}（ID:{m['id']}）": m["id"]
+        f"{m['name']}锛圛D:{m['id']}锛?: m["id"]
         for m in medicines
     }
 
 
-    # 药品入库
-    st.subheader("➕ 药品入库")
+    # 鑽搧鍏ュ簱
+    st.subheader("鉃?鑽搧鍏ュ簱")
 
     with st.form("stock_in_form"):
 
         selected_name = st.selectbox(
-            "选择药品",
+            "閫夋嫨鑽搧",
             list(medicine_options.keys()),
             key="stock_in_medicine"
         )
 
-        batch_no = st.text_input("批次号")
+        batch_no = st.text_input("鎵规鍙?)
 
         production_date = st.text_input(
-            "生产日期",
+            "鐢熶骇鏃ユ湡",
             placeholder="2026-06-01"
         )
 
         expiry_date = st.text_input(
-            "有效期",
+            "鏈夋晥鏈?,
             placeholder="2027-06-01"
         )
 
         quantity = st.number_input(
-            "入库数量",
+            "鍏ュ簱鏁伴噺",
             min_value=1,
             value=1,
             step=1
         )
 
-        note = st.text_input("备注")
+        note = st.text_input("澶囨敞")
 
         selected_in_staff = st.selectbox(
-            "入库操作人员",
+            "鍏ュ簱鎿嶄綔浜哄憳",
             staff_names,
             key="stock_in_staff"
         )
 
         submit_in = st.form_submit_button(
-            "确认入库",
+            "纭鍏ュ簱",
             use_container_width=True
         )
 
     if submit_in:
 
         if not active_staff:
-            st.error("请先添加在职工作人员！")
+            st.error("璇峰厛娣诲姞鍦ㄨ亴宸ヤ綔浜哄憳锛?)
 
         else:
             try:
@@ -141,15 +267,15 @@ def render_inventory_page():
                     staff_id=staff_options[selected_in_staff]
                 )
 
-                st.success("入库成功！")
+                st.success("鍏ュ簱鎴愬姛锛?)
                 st.rerun()
 
             except Exception as e:
-                st.error(f"入库失败：{e}")
+                st.error(f"鍏ュ簱澶辫触锛歿e}")
 
     st.divider()
-    # 药品出库
-    st.subheader("➖ 药品出库")
+    # 鑽搧鍑哄簱
+    st.subheader("鉃?鑽搧鍑哄簱")
 
     batches = get_inventory_batches()
 
@@ -163,8 +289,8 @@ def render_inventory_page():
         batch_options = {
             (
                 f"{b['name']} | {b['batch_no']} | "
-                f"剩余{b['quantity']}{b['unit']} | "
-                f"效期{b['expiry_date']}"
+                f"鍓╀綑{b['quantity']}{b['unit']} | "
+                f"鏁堟湡{b['expiry_date']}"
             ): b
             for b in available_batches
         }
@@ -172,7 +298,7 @@ def render_inventory_page():
         with st.form("stock_out_form"):
 
             selected_batch_name = st.selectbox(
-                "选择出库批次",
+                "閫夋嫨鍑哄簱鎵规",
                 list(batch_options.keys())
             )
 
@@ -181,34 +307,34 @@ def render_inventory_page():
             ]
 
             out_quantity = st.number_input(
-                "出库数量",
+                "鍑哄簱鏁伴噺",
                 min_value=1,
                 max_value=int(selected_batch["quantity"]),
                 value=1,
                 step=1
             )
 
-           
+
             out_note = st.text_input(
-                "出库备注",
-                placeholder="例如：门诊使用"
+                "鍑哄簱澶囨敞",
+                placeholder="渚嬪锛氶棬璇婁娇鐢?
             )
 
             selected_out_staff = st.selectbox(
-                "出库操作人员",
+                "鍑哄簱鎿嶄綔浜哄憳",
                 staff_names,
                 key="stock_out_staff"
             )
 
             submit_out = st.form_submit_button(
-                "确认出库",
+                "纭鍑哄簱",
                 use_container_width=True
             )
 
         if submit_out:
 
             if not active_staff:
-                st.error("请先添加在职工作人员！")
+                st.error("璇峰厛娣诲姞鍦ㄨ亴宸ヤ綔浜哄憳锛?)
 
             else:
                 try:
@@ -220,33 +346,33 @@ def render_inventory_page():
                         staff_id=staff_options[selected_out_staff]
                     )
 
-                    st.success("出库成功！")
+                    st.success("鍑哄簱鎴愬姛锛?)
                     st.rerun()
 
                 except Exception as e:
-                    st.error(f"出库失败：{e}")
+                    st.error(f"鍑哄簱澶辫触锛歿e}")
 
     else:
-        st.info("当前没有可出库的库存批次。")
+        st.info("褰撳墠娌℃湁鍙嚭搴撶殑搴撳瓨鎵规銆?)
 
     st.divider()
 
-    # FEFO 智能自动出库
+    # FEFO 鏅鸿兘鑷姩鍑哄簱
     st.divider()
 
-    st.subheader("🤖 FEFO 智能批次出库")
+    st.subheader("馃 FEFO 鏅鸿兘鎵规鍑哄簱")
 
     st.caption(
-        "系统按照药品有效期排序，优先从最早到期的合格批次出库。"
+        "绯荤粺鎸夌収鑽搧鏈夋晥鏈熸帓搴忥紝浼樺厛浠庢渶鏃╁埌鏈熺殑鍚堟牸鎵规鍑哄簱銆?
     )
 
     fefo_medicine_options = {
-        f"{m['name']}（ID:{m['id']}）": m["id"]
+        f"{m['name']}锛圛D:{m['id']}锛?: m["id"]
         for m in medicines
     }
 
     fefo_selected_name = st.selectbox(
-        "选择需要出库的药品",
+        "閫夋嫨闇€瑕佸嚭搴撶殑鑽搧",
         list(fefo_medicine_options.keys()),
         key="fefo_medicine"
     )
@@ -255,7 +381,7 @@ def render_inventory_page():
         fefo_selected_name
     ]
 
-    # 只统计有库存且尚未过期的批次
+    # 鍙粺璁℃湁搴撳瓨涓斿皻鏈繃鏈熺殑鎵规
     today = date.today().isoformat()
 
     fefo_batches = [
@@ -270,7 +396,7 @@ def render_inventory_page():
     )
 
     st.metric(
-        "当前可用库存",
+        "褰撳墠鍙敤搴撳瓨",
         available_stock
     )
 
@@ -279,7 +405,7 @@ def render_inventory_page():
         with st.form("fefo_stock_out_form"):
 
             fefo_quantity = st.number_input(
-                "本次出库数量",
+                "鏈鍑哄簱鏁伴噺",
                 min_value=1,
                 max_value=int(available_stock),
                 value=1,
@@ -288,25 +414,25 @@ def render_inventory_page():
 
 
             fefo_note = st.text_input(
-                "出库备注",
-                value="FEFO智能自动出库"
+                "鍑哄簱澶囨敞",
+                value="FEFO鏅鸿兘鑷姩鍑哄簱"
             )
 
             selected_fefo_staff = st.selectbox(
-                "FEFO操作人员",
+                "FEFO鎿嶄綔浜哄憳",
                 staff_names,
                 key="fefo_staff"
             )
 
             fefo_submit = st.form_submit_button(
-                "智能分配批次并出库",
+                "鏅鸿兘鍒嗛厤鎵规骞跺嚭搴?,
                 use_container_width=True
             )
 
         if fefo_submit:
 
             if not active_staff:
-                st.error("请先添加在职工作人员！")
+                st.error("璇峰厛娣诲姞鍦ㄨ亴宸ヤ綔浜哄憳锛?)
 
             else:
                 try:
@@ -318,35 +444,35 @@ def render_inventory_page():
                     )
 
 
-                    st.success("FEFO 自动出库成功！")
+                    st.success("FEFO 鑷姩鍑哄簱鎴愬姛锛?)
 
-                    st.write("本次批次分配结果：")
+                    st.write("鏈鎵规鍒嗛厤缁撴灉锛?)
 
                     st.write(
-                        "FEFO 操作编号：",
+                        "FEFO 鎿嶄綔缂栧彿锛?,
                         results["group_id"]
                     )
 
                     for item in results["batches"]:
                         st.write(
-                            f"批次 ID：{item['batch_id']}，"
-                            f"出库数量：{item['quantity']}"
+                            f"鎵规 ID锛歿item['batch_id']}锛?
+                            f"鍑哄簱鏁伴噺锛歿item['quantity']}"
                         )
 
                     st.rerun()
 
                 except Exception as e:
-                    st.error(f"自动出库失败：{e}")
+                    st.error(f"鑷姩鍑哄簱澶辫触锛歿e}")
 
 
     else:
-        st.warning("当前药品没有可用的未过期库存。")
+        st.warning("褰撳墠鑽搧娌℃湁鍙敤鐨勬湭杩囨湡搴撳瓨銆?)
 
-    # 批次库存查询
-    st.subheader("📋 批次库存明细")
+    # 鎵规搴撳瓨鏌ヨ
+    st.subheader("馃搵 鎵规搴撳瓨鏄庣粏")
 
     keyword = st.text_input(
-        "搜索药品名称",
+        "鎼滅储鑽搧鍚嶇О",
         key="inventory_search"
     )
 
@@ -361,13 +487,13 @@ def render_inventory_page():
         )
 
     else:
-        st.info("没有找到批次库存记录。")
+        st.info("娌℃湁鎵惧埌鎵规搴撳瓨璁板綍銆?)
 
     st.divider()
 
 
-    # 出入库记录及撤销管理
-    st.subheader("📝 出入库记录")
+    # 鍑哄叆搴撹褰曞強鎾ら攢绠＄悊
+    st.subheader("馃摑 鍑哄叆搴撹褰?)
 
     logs = get_inventory_logs()
 
@@ -378,20 +504,20 @@ def render_inventory_page():
         for log in logs:
 
             with st.expander(
-                f"流水ID：{log['id']} | "
+                f"娴佹按ID锛歿log['id']} | "
                 f"{log['name']} | "
-                f"{'入库' if log['action'] == 'IN' else '出库'} | "
-                f"数量：{log['quantity']} | "
+                f"{'鍏ュ簱' if log['action'] == 'IN' else '鍑哄簱'} | "
+                f"鏁伴噺锛歿log['quantity']} | "
                 f"{log['reversal_status']}"
             ):
 
-                st.write("批次编号：", log["batch_no"])
-                st.write("操作时间：", log["created_at"])
-                st.write("备注：", log["note"])
+                st.write("鎵规缂栧彿锛?, log["batch_no"])
+                st.write("鎿嶄綔鏃堕棿锛?, log["created_at"])
+                st.write("澶囨敞锛?, log["note"])
 
                 group_id = log["operation_group_id"]
 
-                if log["reversal_status"] == "正常":
+                if log["reversal_status"] == "姝ｅ父":
 
                     if group_id:
 
@@ -399,24 +525,24 @@ def render_inventory_page():
 
                             handled_fefo_groups.add(group_id)
 
-                            st.info("这是一笔 FEFO 多批次出库业务。")
+                            st.info("杩欐槸涓€绗?FEFO 澶氭壒娆″嚭搴撲笟鍔°€?)
 
                             with st.form(
                                 f"reverse_fefo_{group_id}"
                             ):
 
                                 reason = st.text_input(
-                                    "FEFO 整笔撤销原因",
+                                    "FEFO 鏁寸瑪鎾ら攢鍘熷洜",
                                     key=f"fefo_reason_{group_id}"
                                 )
 
                                 confirm = st.checkbox(
-                                    "我确认撤销整笔 FEFO 出库",
+                                    "鎴戠‘璁ゆ挙閿€鏁寸瑪 FEFO 鍑哄簱",
                                     key=f"fefo_confirm_{group_id}"
                                 )
 
                                 submitted = st.form_submit_button(
-                                    "整笔撤销 FEFO",
+                                    "鏁寸瑪鎾ら攢 FEFO",
                                     disabled=not confirm
                                 )
 
@@ -432,13 +558,13 @@ def render_inventory_page():
                                         )
 
                                         st.success(
-                                            f"FEFO 整笔撤销成功，共恢复 {count} 个批次。"
+                                            f"FEFO 鏁寸瑪鎾ら攢鎴愬姛锛屽叡鎭㈠ {count} 涓壒娆°€?
                                         )
 
                                         st.rerun()
 
                                     except Exception as e:
-                                        st.error(f"撤销失败：{e}")
+                                        st.error(f"鎾ら攢澶辫触锛歿e}")
 
                     else:
 
@@ -447,17 +573,17 @@ def render_inventory_page():
                         ):
 
                             reason = st.text_input(
-                                "撤销原因",
+                                "鎾ら攢鍘熷洜",
                                 key=f"reverse_reason_{log['id']}"
                             )
 
                             confirm = st.checkbox(
-                                "我确认撤销这条库存记录",
+                                "鎴戠‘璁ゆ挙閿€杩欐潯搴撳瓨璁板綍",
                                 key=f"reverse_confirm_{log['id']}"
                             )
 
                             submitted = st.form_submit_button(
-                                "确认撤销",
+                                "纭鎾ら攢",
                                 disabled=not confirm
                             )
 
@@ -472,20 +598,24 @@ def render_inventory_page():
                                         staff_id=current_user["staff_id"]
                                     )
 
-                                    st.success("库存流水撤销成功！")
+                                    st.success("搴撳瓨娴佹按鎾ら攢鎴愬姛锛?)
                                     st.rerun()
 
                                 except Exception as e:
-                                    st.error(f"撤销失败：{e}")
+                                    st.error(f"鎾ら攢澶辫触锛歿e}")
 
-                elif log["reversal_status"] == "已撤销":
+                elif log["reversal_status"] == "宸叉挙閿€":
 
-                    st.warning("这条流水已经撤销，不能重复操作。")
+                    st.warning("杩欐潯娴佹按宸茬粡鎾ら攢锛屼笉鑳介噸澶嶆搷浣溿€?)
 
                 else:
 
-                    st.caption("这是撤销产生的反向流水。")
+                    st.caption("杩欐槸鎾ら攢浜х敓鐨勫弽鍚戞祦姘淬€?)
 
     else:
-        st.info("暂无出入库记录。")
+        st.info("鏆傛棤鍑哄叆搴撹褰曘€?)
+    # ==============================
+    # Excel 鎵归噺瀵煎叆
+    # ==============================
 
+    render_excel_import_section()
