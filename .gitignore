@@ -1,0 +1,55 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Backups
+backups/
+*.bak
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+.DS_Store
+Thumbs.db
+
+# Local test scripts
+test_fefo_out.py
+test_fefo_reverse.py
+test_fefo_setup.py
+test_stock_in_reverse.py
+test_stock_out_reverse.py
+check_fefo.py
+check_operation_logs.py
+check_tables.py
+inspect_database.py
+inspect_services.py
+cleanup_fefo_test.py
+test_deepseek.py
+
+# Old versions
+app_before_audit.py
+app_before_design.py
+db_before_audit.py
+backup_service_before_safe_restore.py
+inventory_before_staff.py
+
+# Backup placeholder file
+backups
+
+test_export.py
