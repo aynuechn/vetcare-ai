@@ -3,6 +3,7 @@ import streamlit as st
 from datetime import datetime
 import extra_streamlit_components as stx
 
+from database.db import init_database
 from services.auth_service import verify_remember_token
 
 st.set_page_config(
@@ -11,6 +12,8 @@ st.set_page_config(
     layout="wide"
 )
 
+# 初始化数据库，确保云端首次启动时自动创建数据表
+init_database()
 # ==============================
 # VetCare AI 全局视觉主题
 # ==============================
