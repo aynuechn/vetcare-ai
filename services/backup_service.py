@@ -13,8 +13,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 BACKUP_DIR = BASE_DIR / "backups"
 
 
+def require_private_database():
+    if Path(database_db.DB_PATH).name == "vetcare_demo.db":
+        raise PermissionError("公开演示环境禁用备份及恢复")
+
+
 def create_backup():
     """创建 SQLite 数据库备份"""
+    require_private_database()
 
     BACKUP_DIR.mkdir(
         parents=True,
@@ -86,6 +92,7 @@ def create_backup():
 
 def check_backup(backup_path):
     """检查备份文件是否存在且数据库完整"""
+    require_private_database()
 
     backup_path = Path(backup_path)
 
@@ -118,6 +125,7 @@ def check_backup(backup_path):
 
 def list_backups():
     """获取所有备份文件"""
+    require_private_database()
 
     if not BACKUP_DIR.exists():
         return []
@@ -135,6 +143,7 @@ def list_backups():
 
 def restore_backup(backup_path):
     """安全恢复数据库，失败时尝试回滚"""
+    require_private_database()
 
     backup_path = Path(backup_path).resolve()
     current_db = Path(database_db.DB_PATH).resolve()

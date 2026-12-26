@@ -1,13 +1,35 @@
 import bcrypt
 from datetime import date, timedelta
 
+from database import db
 from database.db import get_connection
+from services import deworming_service as deworm
 from services.inventory_service import write_operation_log
+
+
+def seed_deworming(conn, staff_id):
+    """只在空演示库中造样例。即使已逻辑删除，也不重复生成。"""
+    if conn.execute("SELECT 1 FROM deworming_packages LIMIT 1").fetchone():
+        return
+    today = deworm.now().date()
+    samples = [
+        ("演示宠主甲", "00000000001", "栗子", "示例品牌 A", 90, 3),
+        ("演示宠主甲", "00000000001", "布丁", "示例品牌 B", 31, 2),
+        ("演示宠主乙", "00000000002", "豆包", "示例品牌 A", 7, 1),
+        ("演示宠主丙", "00000000003", "点点", "示例品牌 C", -5, 2),
+        ("演示宠主丁", "00000000004", "可可", "示例品牌 B", 15, 0),
+    ]
+    for n, (owner, phone, pet, brand, days, count) in enumerate(samples):
+        expiry = today + timedelta(days=days)
+        row = deworm.normalize((owner, phone, pet, brand, expiry, None, count))
+        deworm.create_package(conn, f"演示初始化 (#{staff_id})", row, f"seed-deworming-{n}", "演示初始化")
 
 
 def init_demo_data(password):
     """首次启动时初始化演示账号和模拟库存。"""
 
+    if db.DB_PATH.resolve() != (db.BASE_DIR / "vetcare_demo.db").absolute():
+        raise PermissionError("仅允许初始化独立演示数据库")
     if not password or len(password) < 12:
         raise ValueError("请配置至少12位的演示账号密码")
 
@@ -53,6 +75,7 @@ def init_demo_data(password):
                     (existing["staff_id"],)
                 )
 
+            seed_deworming(conn, existing["staff_id"])
             conn.commit()
             return
 
@@ -159,6 +182,7 @@ def init_demo_data(password):
                 "演示数据初始化"
             )
 
+        seed_deworming(conn, staff_id)
         conn.commit()
 
     except Exception:

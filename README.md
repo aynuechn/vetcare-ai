@@ -35,6 +35,21 @@ VetCare AI aims to improve these workflows through a lightweight management syst
 
 ## 3. Core Features
 
+### 驱虫套餐管理
+
+登录后在左侧选择「驱虫套餐管理」。优先匹配完整电话，未精确命中时按部分数字查询，核对套餐编号、宠物与品牌后进入独立详情。返回列表保留查询，退出登录清除模块状态。一个手机号可关联多个套餐。
+
+- 北京时间计算效期。剩余 0–31 天标红，到期日可用。已过期或已用完禁止登记。剩余次数为 0 时只显示已用完，不计入临期或过期，Excel 也停止标红。列表和详情在每次交互时按北京时间计算，停留时每分钟检查是否跨日。
+- 确认一次扣 1 次。SQLite 写锁、版本校验和条件更新保证扣减、流水和审计同时提交。遇到其他人先修改时须刷新核对。套餐与药品库存及 FEFO 独立。
+- 基础编辑不改次数。撤销单笔使用、纠正余额、逻辑删除均需说明原因并确认。点击「删除套餐」只进入核对区，须填写原因并点击「确认删除」，回车无效。取消不写库。删除后不出现在普通检索和导出中，保留时间、人员、原因及历史流水。
+- 初始化按需增加 `deworming_packages`、`deworming_usage_logs`、`deworming_audit` 和索引。套餐审计与库存审计分开保存。原有整库备份可包含新表，恢复前应关闭其他数据库连接。
+- 展开「Excel 批量导入」下载模板，填写首表七列。电话列用文本保留前导零，日期建议 YYYY-MM-DD，未到店可留空到店时间。剩余次数是导入基准，已有时间仅作参考，不补造历史。支持 Excel 日期及年/月/日文本。每份最多 3 MB、2,000 行数据，解压后最多 16 MB、200 个归档项。
+- 预览后确认导入。七项相同的记录禁止重复导入。同电话、宠物、品牌和效期的相似记录需确认。完全相同的合法独立套餐请用「新增套餐」逐笔登记。错误会使整批回滚。
+- 全部、查询和单套餐导出均包含套餐编号及独立历史表。效期条件格式依赖 Excel 的 TODAY() 和本机日期。Excel 仅用于交换数据，完整恢复请使用数据库备份。
+- 公开演示仅填写虚构数据。演示使用独立的 `vetcare_demo.db`，禁用备份恢复，云端重启可能重置数据。仅当演示套餐表为空时，按初始化日生成 5 条虚构套餐，已有记录（含逻辑删除）时不重复填充。启动入口仍为 `streamlit run app.py`。
+
+使用临时数据库和 Streamlit AppTest 验证模块，运行 `python -m pytest -q tests/test_deworming.py`。完整回归运行 `python -m pytest -q tests`。
+
 ### Medicine Management
 - Add, edit, and delete medicine records
 - Manage medicine categories and specifications
@@ -179,7 +194,7 @@ The project includes pytest test suites covering:
 Run tests with:
 
 ```powershell
-pytest -v
+python -m pytest -q tests
 ```
 
 ## 7. Inventory Design Highlights

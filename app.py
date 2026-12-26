@@ -63,7 +63,7 @@ if DEMO_MODE:
         st.error(f"演示环境初始化失败：{type(e).__name__}")
         st.stop()
 
-    st.sidebar.info("作品集演示版 · 所有数据均为模拟数据")
+    st.sidebar.info("作品集演示版 · 请仅使用模拟数据，云端 SQLite 数据可能因重启而重置")
 
 else:
     init_database()
@@ -282,6 +282,9 @@ if st.sidebar.button("退出登录"):
             key="logout_remember_token"
         )
 
+    for key in list(st.session_state):
+        if key.startswith("dw_"):
+            del st.session_state[key]
     del st.session_state["user"]
 
     st.rerun()
@@ -299,6 +302,7 @@ menu = st.sidebar.radio(
         "系统首页",
         "药品管理",
         "库存管理",
+        "驱虫套餐管理",
         "效期预警",
         "数据分析",
         "AI 智能助手",
@@ -623,6 +627,10 @@ elif menu == "库存管理":
     from pages.inventory import render_inventory_page
     
     render_inventory_page()
+elif menu == "驱虫套餐管理":
+    from pages.deworming import render_deworming_page
+
+    render_deworming_page()
 elif menu == "效期预警":
     st.subheader("效期预警")
     from pages.alerts import render_alert_page

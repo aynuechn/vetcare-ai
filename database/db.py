@@ -219,6 +219,50 @@ def init_database():
                     ON DELETE CASCADE
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS deworming_packages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL, phone TEXT NOT NULL, pet TEXT NOT NULL,
+                brand TEXT NOT NULL, expiry TEXT NOT NULL,
+                baseline_visit TEXT, last_visit TEXT,
+                initial INTEGER NOT NULL CHECK(initial >= 0),
+                remaining INTEGER NOT NULL CHECK(remaining >= 0),
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                created_by TEXT NOT NULL, updated_by TEXT NOT NULL,
+                deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)),
+                version INTEGER NOT NULL DEFAULT 0,
+                request_id TEXT NOT NULL UNIQUE, fingerprint TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_deworm_match
+            ON deworming_packages(deleted, phone, pet, brand, expiry)
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_deworm_fingerprint
+            ON deworming_packages(fingerprint)
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS deworming_usage_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_id INTEGER NOT NULL REFERENCES deworming_packages(id),
+                used_at TEXT NOT NULL, used_by TEXT NOT NULL,
+                undone_at TEXT, undone_by TEXT, reason TEXT
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_deworm_history
+            ON deworming_usage_logs(package_id, id)
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS deworming_audit (
+                package_id INTEGER NOT NULL REFERENCES deworming_packages(id),
+                version INTEGER NOT NULL, action TEXT NOT NULL,
+                actor TEXT NOT NULL, at TEXT NOT NULL, reason TEXT,
+                delta INTEGER NOT NULL, log_id INTEGER REFERENCES deworming_usage_logs(id),
+                PRIMARY KEY(package_id, version)
+            )
+        """)
         conn.commit()
         print("数据库初始化成功！")
         print(f"数据库位置：{DB_PATH}")
