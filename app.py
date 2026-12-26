@@ -27,8 +27,12 @@ def get_demo_setting(name, default=""):
         return os.getenv(name, default)
 
 
+# Include schema changes in the cache key across Streamlit hot deployments.
+DEMO_SCHEMA_VERSION = 2
+
+
 @st.cache_resource
-def prepare_demo_database(password):
+def prepare_demo_database(password, db_path, schema_version):
 
     if not password or len(password) < 12:
         raise ValueError("尚未配置有效的演示密码")
@@ -51,7 +55,9 @@ if DEMO_MODE:
 
     try:
         prepare_demo_database(
-            get_demo_setting("VETCARE_DEMO_PASSWORD")
+            get_demo_setting("VETCARE_DEMO_PASSWORD"),
+            str(database_db.DB_PATH),
+            DEMO_SCHEMA_VERSION,
         )
     except Exception as e:
         import traceback
